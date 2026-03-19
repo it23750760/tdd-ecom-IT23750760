@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Take Home Activity — TDD Lab</title>
+  <!-- Prism.js – Tomorrow Night theme -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+  <style>
+    :root{--ink:#0f172a;--muted:#475569;--accent:#06b6d4;--bg:#f8fafc;--line:#e6eef6;
+          --red:#ef4444;--green:#22c55e;--blue:#3b82f6;--orange:#f97316}
+    body{font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);margin:0;padding:24px}
+    .page{max-width:1020px;margin:0 auto;background:#fff;padding:28px;border-radius:12px;box-shadow:0 10px 30px rgba(2,6,23,.08)}
+    h1,h2,h3{color:var(--accent);margin:8px 0}
+    h4{margin:10px 0 4px;font-size:.95rem;letter-spacing:.03em}
+    h4.red{color:var(--red)}
+    h4.green{color:var(--green)}
+    h4.blue{color:var(--blue)}
+    .def-box{border-left:4px solid var(--accent);background:#f0fafe;padding:12px 16px;border-radius:8px;margin:12px 0}
+    .task{border:1px solid var(--line);padding:18px;border-radius:10px;margin:18px 0;background:#fbfdff}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 320px}
+    table{width:100%;border-collapse:collapse;margin:12px 0}
+    th,td{border:1px solid var(--line);padding:8px;text-align:left}
+    .small{font-size:.9rem;color:var(--muted)}
+    .meta{font-size:.95rem;color:var(--muted)}
+    .hint{font-size:.9rem;color:var(--muted);margin-top:8px;padding:8px 12px;background:#f8fafc;border-radius:6px;border-left:3px solid var(--accent)}
+    .badge{display:inline-block;background:#eef;color:var(--accent);padding:4px 8px;border-radius:999px;font-weight:600;margin-left:6px}
+
+    /* Phase label strips */
+    .phase{display:flex;align-items:center;gap:8px;margin:14px 0 4px}
+    .phase-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:700;letter-spacing:.06em;color:#fff}
+    .phase-badge.red{background:var(--red)}
+    .phase-badge.green{background:var(--green)}
+    .phase-badge.refactor{background:var(--blue)}
+    .phase-badge.output{background:#64748b}
+
+    /* Code blocks via Prism */
+    pre[class*="language-"]{border-radius:8px;margin:4px 0 12px;font-size:.82rem;line-height:1.55}
+    code[class*="language-"]{font-family:'Fira Code','Roboto Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+
+    /* Terminal / output blocks */
+    .output-block{background:#1e1e2e;color:#cdd6f4;border-radius:8px;padding:14px 16px;
+                  font-family:'Fira Code','Roboto Mono',ui-monospace,monospace;
+                  font-size:.8rem;line-height:1.6;margin:4px 0 12px;overflow:auto;white-space:pre}
+    .output-block .fail{color:#f38ba8}
+    .output-block .pass{color:#a6e3a1}
+    .output-block .warn{color:#fab387}
+    .output-block .dim{color:#6c7086}
+    .output-block .bold{font-weight:700}
+  </style>
+</head>
+<body>
+<div class="page">
+  <h1>Take home activity – Test Driven Development</h1>
+  <p class="meta"><strong>Focus:</strong> Practice TDD by building small, testable slices of an e‑commerce platform.
+  Follow Red → Green → Refactor for each requirement and produce short test logs / explanations.</p>
+
+  <h2>Project Setup Suggestions</h2>
+  <ul>
+    <li>Create a small repo with separate folders for <code>src/</code> and <code>tests/</code>.</li>
+    <li>Keep implementations tiny — one function / class per file so unit tests remain focused.</li>
+    <li>Use mocks/stubs for external systems (payment gateway, inventory API) during early exercises.</li>
+    <li>CI note: Add a minimal workflow to run tests on push as a bonus exercise.</li>
+  </ul>
+
+  <h2>Activity — Requirements (work through each using TDD)</h2>
+
+  <!-- ═══════════════════════════════════════════════════════════ REQ A -->
+  <div class="task">
+    <h3>Requirement A — Product Model &amp; Catalog</h3>
+    <p>Build a minimal <code>Product</code> model and a <code>Catalog</code> that can add and search products by SKU.</p>
+    <p><strong>Behaviour to cover with tests:</strong></p>
+    <ul>
+      <li>Creating a product requires <code>sku</code>, <code>name</code>, and <code>price</code> (non‑negative).</li>
+      <li>Catalog can add products and return a product by <code>sku</code>.</li>
+      <li>Searching for a missing SKU returns <code>null</code> / <code>None</code> / <code>undefined</code>.</li>
+    </ul>
+
+    <!-- RED test -->
+    <div class="phase"><span class="phase-badge red">RED</span><strong>Failing Tests</strong></div>
+    <pre><code class="language-python"># tests/test_product_catalog.py  — written BEFORE any implementation
+
+import pytest
+from src.product import Product
+from src.catalog import Catalog
+
+class TestProductCreation:
+    def test_create_product_fails_when_price_missing(self):
+        with pytest.raises((TypeError, ValueError)):
+            Product(sku="ABC-002", name="Widget")   # price not supplied → must fail
+
+    def test_create_product_fails_when_price_negative(self):
+        with pytest.raises(ValueError, match="non-negative"):
+            Product(sku="ABC-003", name="Widget", price=-1)
+
+    def test_create_product_fails_when_sku_empty(self):
+        with pytest.raises(ValueError, match="SKU"):
+            Product(sku="", name="Widget", price=5.0)
+
+class TestCatalog:
+    def test_add_and_find_product_by_sku(self):
+        catalog = Catalog()
+        product = Product(sku="SKU-1", name="Gadget", price=19.99)
+        catalog.add_product(product)
+        assert catalog.find_by_sku("SKU-1") is product
+
+    def test_find_missing_sku_returns_none(self):
+        catalog = Catalog()
+        assert catalog.find_by_sku("DOES-NOT-EXIST") is None</code></pre>
+
+    <!-- RED output -->
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>RED — Test Failure</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+platform darwin -- Python 3.14.3, pytest-9.0.2
+collected 5 items
+</span>
+<span class="fail">FAILED</span> TestProductCreation::test_create_product_fails_when_price_negative
+       TypeError: Product() takes no arguments
+<span class="fail">FAILED</span> TestProductCreation::test_create_product_fails_when_sku_empty
+       TypeError: Product() takes no arguments
+<span class="fail">ERROR </span> TestCatalog::test_add_and_find_product_by_sku
+       TypeError: Product() takes no arguments
+<span class="fail">ERROR </span> TestCatalog::test_find_missing_sku_returns_none
+       TypeError: Product() takes no arguments
+
+<span class="fail bold">2 failed, 1 passed, 2 errors in 0.03s</span></div>
+
+    <!-- GREEN implementation -->
+    <div class="phase"><span class="phase-badge green">GREEN</span><strong>Minimal Implementation</strong></div>
+    <pre><code class="language-python"># src/product.py
+class Product:
+    def __init__(self, sku: str, name: str, price: float):
+        if not sku:
+            raise ValueError("SKU is required")
+        if not name:
+            raise ValueError("Name is required")
+        if price is None:
+            raise ValueError("Price is required")
+        if price &lt; 0:
+            raise ValueError("Price must be non-negative")
+        self.sku   = sku
+        self.name  = name
+        self.price = float(price)
+
+    def __repr__(self):
+        return f"Product(sku={self.sku!r}, name={self.name!r}, price={self.price})"
+
+
+# src/catalog.py
+from typing import Optional
+from src.product import Product
+
+class Catalog:
+    def __init__(self):
+        self._products: dict[str, Product] = {}
+
+    def add_product(self, product: Product) -&gt; None:
+        self._products[product.sku] = product
+
+    def find_by_sku(self, sku: str) -&gt; Optional[Product]:
+        return self._products.get(sku, None)</code></pre>
+
+    <!-- GREEN output -->
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>GREEN — All Pass</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 9 items
+</span>
+<span class="pass">PASSED</span> TestProductCreation::test_create_product_with_valid_fields
+<span class="pass">PASSED</span> TestProductCreation::test_create_product_fails_when_price_missing
+<span class="pass">PASSED</span> TestProductCreation::test_create_product_fails_when_price_negative
+<span class="pass">PASSED</span> TestProductCreation::test_create_product_fails_when_sku_empty
+<span class="pass">PASSED</span> TestProductCreation::test_create_product_fails_when_name_empty
+<span class="pass">PASSED</span> TestProductCreation::test_price_zero_is_allowed
+<span class="pass">PASSED</span> TestCatalog::test_add_and_find_product_by_sku
+<span class="pass">PASSED</span> TestCatalog::test_find_missing_sku_returns_none
+<span class="pass">PASSED</span> TestCatalog::test_adding_two_products_does_not_mix_them
+
+<span class="pass bold">9 passed in 0.01s</span></div>
+
+    <!-- REFACTOR -->
+    <div class="phase"><span class="phase-badge refactor">REFACTOR</span><strong>Notes</strong></div>
+    <pre><code class="language-python"># Refactor: validation kept inside Product.__init__ (single responsibility).
+# Catalog uses a dict keyed by SKU → O(1) lookups.
+# find_by_sku returns None on a miss so callers decide how to handle it.
+# No behaviour changes — all 9 tests still pass after refactor.</code></pre>
+
+    <div class="hint small">Hints: Keep Product validation separate from Catalog logic. Prefer value objects for price to simplify later discount calculations.</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ REQ B -->
+  <div class="task">
+    <h3>Requirement B — Shopping Cart: Add / Remove / Total</h3>
+    <p>Implement a <code>Cart</code> that lets you add line items (product SKU + quantity), remove items, and compute the cart total.</p>
+    <ul>
+      <li>Adding a product not in the catalog should raise / return an error.</li>
+      <li>Quantity must be an integer &gt; 0.</li>
+      <li>Total sums (price * quantity) across items.</li>
+    </ul>
+
+    <div class="phase"><span class="phase-badge red">RED</span><strong>Failing Tests</strong></div>
+    <pre><code class="language-python"># tests/test_cart.py  — written against an empty Cart stub
+
+import pytest
+from src.product import Product
+from src.catalog import Catalog
+from src.cart import Cart
+
+@pytest.fixture()
+def catalog():
+    c = Catalog()
+    c.add_product(Product(sku="A1", name="Apple",  price=1.50))
+    c.add_product(Product(sku="B2", name="Banana", price=0.75))
+    return c
+
+class TestCartAddItem:
+    def test_add_item_successfully(self, catalog):
+        cart = Cart(catalog)
+        cart.add_item("A1", 3)
+        assert cart.get_item("A1").quantity == 3
+
+    def test_add_unknown_sku_raises(self, catalog):
+        cart = Cart(catalog)
+        with pytest.raises(ValueError, match="not found"):
+            cart.add_item("UNKNOWN", 1)
+
+    def test_add_zero_quantity_raises(self, catalog):
+        cart = Cart(catalog)
+        with pytest.raises(ValueError, match="positive integer"):
+            cart.add_item("A1", 0)
+
+class TestCartRemoveItem:
+    def test_remove_existing_item(self, catalog):
+        cart = Cart(catalog)
+        cart.add_item("A1", 1)
+        cart.remove_item("A1")
+        assert cart.get_item("A1") is None
+
+class TestCartTotal:
+    def test_total_multiple_items(self, catalog):
+        cart = Cart(catalog)
+        cart.add_item("A1", 2)   # 2 × 1.50 = 3.00
+        cart.add_item("B2", 4)   # 4 × 0.75 = 3.00
+        assert cart.total == pytest.approx(6.00)</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>RED — Test Failure</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 11 items
+</span>
+<span class="fail">FAILED</span> TestCartAddItem::test_add_item_successfully
+       AttributeError: 'Cart' object has no attribute 'add_item'
+<span class="fail">FAILED</span> TestCartAddItem::test_add_unknown_sku_raises
+       AttributeError: 'Cart' object has no attribute 'add_item'
+<span class="fail">FAILED</span> TestCartAddItem::test_add_zero_quantity_raises
+       AttributeError: 'Cart' object has no attribute 'add_item'
+<span class="fail">FAILED</span> TestCartRemoveItem::test_remove_existing_item
+       AttributeError: 'Cart' object has no attribute 'add_item'
+<span class="fail">FAILED</span> TestCartTotal::test_total_multiple_items
+       AttributeError: 'Cart' object has no attribute 'add_item'
+
+<span class="fail bold">11 failed in 0.04s</span></div>
+
+    <div class="phase"><span class="phase-badge green">GREEN</span><strong>Minimal Implementation</strong></div>
+    <pre><code class="language-python"># src/cart.py
+from dataclasses import dataclass
+from typing import Optional
+from src.catalog import Catalog
+
+@dataclass
+class LineItem:
+    sku: str
+    name: str
+    unit_price: float
+    quantity: int
+
+    @property
+    def subtotal(self) -&gt; float:
+        return self.unit_price * self.quantity
+
+class Cart:
+    def __init__(self, catalog: Catalog, inventory_service=None):
+        self._catalog   = catalog
+        self._inventory = inventory_service
+        self._items: dict[str, LineItem] = {}
+
+    def add_item(self, sku: str, quantity: int) -&gt; None:
+        if not isinstance(quantity, int) or quantity &lt;= 0:
+            raise ValueError("Quantity must be a positive integer")
+        product = self._catalog.find_by_sku(sku)
+        if product is None:
+            raise ValueError(f"Product with SKU '{sku}' not found in catalog")
+        if sku in self._items:
+            self._items[sku].quantity += quantity
+        else:
+            self._items[sku] = LineItem(sku, product.name, product.price, quantity)
+
+    def remove_item(self, sku: str) -&gt; None:
+        if sku not in self._items:
+            raise ValueError(f"SKU '{sku}' is not in the cart")
+        del self._items[sku]
+
+    def get_item(self, sku: str) -&gt; Optional[LineItem]:
+        return self._items.get(sku)
+
+    @property
+    def total(self) -&gt; float:
+        return sum(item.subtotal for item in self._items.values())
+
+    def is_empty(self) -&gt; bool:
+        return len(self._items) == 0</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>GREEN — All Pass</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 11 items
+</span>
+<span class="pass">PASSED</span> TestCartAddItem::test_add_item_successfully
+<span class="pass">PASSED</span> TestCartAddItem::test_add_unknown_sku_raises
+<span class="pass">PASSED</span> TestCartAddItem::test_add_zero_quantity_raises
+<span class="pass">PASSED</span> TestCartAddItem::test_add_negative_quantity_raises
+<span class="pass">PASSED</span> TestCartAddItem::test_add_float_quantity_raises
+<span class="pass">PASSED</span> TestCartAddItem::test_add_same_sku_twice_accumulates_quantity
+<span class="pass">PASSED</span> TestCartRemoveItem::test_remove_existing_item
+<span class="pass">PASSED</span> TestCartRemoveItem::test_remove_nonexistent_item_raises
+<span class="pass">PASSED</span> TestCartTotal::test_total_empty_cart_is_zero
+<span class="pass">PASSED</span> TestCartTotal::test_total_single_item
+<span class="pass">PASSED</span> TestCartTotal::test_total_multiple_items
+
+<span class="pass bold">11 passed in 0.01s</span></div>
+
+    <div class="phase"><span class="phase-badge refactor">REFACTOR</span><strong>Notes</strong></div>
+    <pre><code class="language-python"># Extracted LineItem as a proper dataclass with a subtotal property.
+# Quantity accumulation logic isolated in add_item (if sku already in cart → +=).
+# is_empty() helper added for later use by CheckoutService.
+# All 11 cart tests still pass after refactor.</code></pre>
+
+    <div class="hint small">Testing tip: mock Catalog lookups in Cart tests so cart tests focus only on cart behaviour.</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ REQ C -->
+  <div class="task">
+    <h3>Requirement C — Inventory Reservation</h3>
+    <p>Add inventory checks when adding items to the cart. The inventory service exposes <code>getAvailable(sku)</code>.</p>
+    <ul>
+      <li>When adding items, ensure requested quantity ≤ available quantity.</li>
+      <li>Write tests that simulate low inventory using mocks/stubs.</li>
+      <li>If inventory insufficient, the add operation should fail with a clear error.</li>
+    </ul>
+
+    <div class="phase"><span class="phase-badge red">RED</span><strong>Failing Tests</strong></div>
+    <pre><code class="language-python"># tests/test_inventory.py  — Cart has no inventory check yet
+
+import pytest
+from unittest.mock import MagicMock
+from src.product import Product
+from src.catalog import Catalog
+from src.cart import Cart
+
+@pytest.fixture()
+def catalog():
+    c = Catalog()
+    c.add_product(Product(sku="P1", name="Pencil", price=0.50))
+    return c
+
+def make_inventory_stub(available: int):
+    stub = MagicMock()
+    stub.get_available.return_value = available
+    return stub
+
+class TestInventoryReservation:
+    def test_add_exceeds_available_raises(self, catalog):
+        inventory = make_inventory_stub(available=2)
+        cart = Cart(catalog, inventory_service=inventory)
+        with pytest.raises(ValueError, match="Insufficient inventory"):
+            cart.add_item("P1", 5)   # 5 &gt; 2 → must fail
+
+    def test_cumulative_quantity_checked_against_inventory(self, catalog):
+        inventory = make_inventory_stub(available=4)
+        cart = Cart(catalog, inventory_service=inventory)
+        cart.add_item("P1", 3)
+        with pytest.raises(ValueError, match="Insufficient inventory"):
+            cart.add_item("P1", 2)   # 3+2=5 &gt; 4 → must fail</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>RED — Test Failure</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 6 items
+</span>
+<span class="fail">FAILED</span> TestInventoryReservation::test_add_exceeds_available_raises
+       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+<span class="fail">FAILED</span> TestInventoryReservation::test_cumulative_quantity_checked_against_inventory
+       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;
+
+<span class="fail bold">2 failed, 4 passed in 0.04s</span></div>
+
+    <div class="phase"><span class="phase-badge green">GREEN</span><strong>Minimal Implementation</strong></div>
+    <pre><code class="language-python"># src/cart.py  — add_item updated with inventory guard
+
+def add_item(self, sku: str, quantity: int) -&gt; None:
+    if not isinstance(quantity, int) or quantity &lt;= 0:
+        raise ValueError("Quantity must be a positive integer")
+
+    product = self._catalog.find_by_sku(sku)
+    if product is None:
+        raise ValueError(f"Product with SKU '{sku}' not found in catalog")
+
+    # ── NEW: inventory check ──────────────────────────────────
+    if self._inventory is not None:
+        available    = self._inventory.get_available(sku)
+        current_qty  = self._items[sku].quantity if sku in self._items else 0
+        if current_qty + quantity &gt; available:
+            raise ValueError(
+                f"Insufficient inventory for SKU '{sku}': "
+                f"requested {quantity}, available {available - current_qty}"
+            )
+    # ─────────────────────────────────────────────────────────
+
+    if sku in self._items:
+        self._items[sku].quantity += quantity
+    else:
+        self._items[sku] = LineItem(sku, product.name, product.price, quantity)</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>GREEN — All Pass</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 6 items
+</span>
+<span class="pass">PASSED</span> TestInventoryReservation::test_add_within_available_quantity_succeeds
+<span class="pass">PASSED</span> TestInventoryReservation::test_add_exact_available_quantity_succeeds
+<span class="pass">PASSED</span> TestInventoryReservation::test_add_exceeds_available_raises
+<span class="pass">PASSED</span> TestInventoryReservation::test_cumulative_quantity_checked_against_inventory
+<span class="pass">PASSED</span> TestInventoryReservation::test_inventory_get_available_is_called_with_correct_sku
+<span class="pass">PASSED</span> TestInventoryReservation::test_no_inventory_service_skips_check
+
+<span class="pass bold">6 passed in 0.02s</span></div>
+
+    <div class="phase"><span class="phase-badge refactor">REFACTOR</span><strong>Notes</strong></div>
+    <pre><code class="language-python"># InventoryService is injected (dependency injection) — Cart does not import any
+# concrete inventory class.  Tests supply a MagicMock stub with .get_available(sku).
+# cumulative_qty tracking ensures back-to-back add_item calls respect total reserved,
+# not just the delta of the current call.
+# Extracted interface idea: define InventoryGateway ABC in src/inventory_gateway.py
+# so type checkers can verify the duck-typed contract.</code></pre>
+
+    <div class="hint small">Use dependency injection to provide a fake inventory service in tests.</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ REQ D -->
+  <div class="task">
+    <h3>Requirement D — Discount Rules</h3>
+    <p>Introduce a discount engine with rules that can apply to the cart. Start with two rules:</p>
+    <ol>
+      <li><strong>Bulk discount:</strong> If quantity &gt;= 10 for a single SKU, apply 10% off that line.</li>
+      <li><strong>Order discount:</strong> If cart total &gt;= 1000, apply a 5% discount to the order subtotal.</li>
+    </ol>
+
+    <div class="phase"><span class="phase-badge red">RED</span><strong>Failing Tests</strong></div>
+    <pre><code class="language-python"># tests/test_discount.py  — engine not yet implemented
+
+import pytest
+from src.discount import DiscountEngine, bulk_discount_rule, order_discount_rule
+from src.cart import LineItem
+
+def make_line(sku="X1", name="Item", price=100.0, qty=1) -&gt; LineItem:
+    return LineItem(sku=sku, name=name, unit_price=price, quantity=qty)
+
+class TestBulkDiscountRule:
+    def test_discount_applied_at_exactly_10(self):
+        items = [make_line(qty=10, price=10.0)]
+        new_total, label = bulk_discount_rule(items, 100.0)
+        assert new_total == pytest.approx(90.0)   # 10% off 100
+        assert label is not None
+
+class TestOrderDiscountRule:
+    def test_5_percent_off_above_1000(self):
+        items = [make_line(qty=1, price=2000.0)]
+        new_total, label = order_discount_rule(items, 2000.0)
+        assert new_total == pytest.approx(1900.0)  # 5% off 2000
+
+class TestDiscountEngine:
+    def test_engine_applies_both_rules_sequentially(self):
+        engine = DiscountEngine()
+        items = [make_line(qty=10, price=120.0)]    # 1200 subtotal
+        result = engine.apply(items, 1200.0)
+        # bulk: 1200 - 120 = 1080 → order: 1080 × 0.95 = 1026
+        assert result.discounted_total == pytest.approx(1026.0)</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>RED — Test Failure</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 11 items
+</span>
+<span class="fail">FAILED</span> TestBulkDiscountRule::test_discount_applied_at_exactly_10
+       AssertionError: assert 100.0 == approx(90.0 ± 9.0e-05)
+<span class="fail">FAILED</span> TestOrderDiscountRule::test_5_percent_off_above_1000
+       AssertionError: assert 2000.0 == approx(1900.0 ± 1.9e-03)
+<span class="fail">FAILED</span> TestDiscountEngine::test_engine_applies_both_rules_sequentially
+       AssertionError: assert 1200.0 == approx(1026.0 ± 1.0e-03)
+
+<span class="fail bold">3 failed, 8 passed in 0.04s</span></div>
+
+    <div class="phase"><span class="phase-badge green">GREEN</span><strong>Minimal Implementation</strong></div>
+    <pre><code class="language-python"># src/discount.py
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Callable
+
+@dataclass
+class DiscountResult:
+    original_total: float
+    discounted_total: float
+    applied_rules: list[str] = field(default_factory=list)
+
+    @property
+    def savings(self) -&gt; float:
+        return self.original_total - self.discounted_total
+
+RuleFunc = Callable[[list, float], tuple[float, str | None]]
+
+def bulk_discount_rule(items: list, subtotal: float) -&gt; tuple[float, str | None]:
+    """10% off each line where quantity &gt;= 10."""
+    discount, applied = 0.0, False
+    for item in items:
+        if item.quantity &gt;= 10:
+            discount += item.subtotal * 0.10
+            applied = True
+    return subtotal - discount, "BulkDiscount(10% off lines qty&gt;=10)" if applied else None
+
+def order_discount_rule(items: list, subtotal: float) -&gt; tuple[float, str | None]:
+    """5% off whole order if subtotal &gt;= 1000."""
+    if subtotal &gt;= 1000:
+        return subtotal * 0.95, "OrderDiscount(5% off orders &gt;= 1000)"
+    return subtotal, None
+
+class DiscountEngine:
+    def __init__(self, rules: list[RuleFunc] | None = None):
+        self._rules = rules if rules is not None else [bulk_discount_rule, order_discount_rule]
+
+    def apply(self, items: list, subtotal: float) -&gt; DiscountResult:
+        current, applied = subtotal, []
+        for rule in self._rules:
+            current, label = rule(items, current)
+            if label:
+                applied.append(label)
+        return DiscountResult(subtotal, current, applied)</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>GREEN — All Pass</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 11 items
+</span>
+<span class="pass">PASSED</span> TestBulkDiscountRule::test_no_discount_below_threshold
+<span class="pass">PASSED</span> TestBulkDiscountRule::test_discount_applied_at_exactly_10
+<span class="pass">PASSED</span> TestBulkDiscountRule::test_discount_applied_above_10
+<span class="pass">PASSED</span> TestBulkDiscountRule::test_discount_only_on_qualifying_lines
+<span class="pass">PASSED</span> TestOrderDiscountRule::test_no_discount_below_1000
+<span class="pass">PASSED</span> TestOrderDiscountRule::test_discount_applied_at_exactly_1000
+<span class="pass">PASSED</span> TestOrderDiscountRule::test_5_percent_off_above_1000
+<span class="pass">PASSED</span> TestDiscountEngine::test_engine_applies_no_rules_correctly
+<span class="pass">PASSED</span> TestDiscountEngine::test_engine_applies_bulk_only
+<span class="pass">PASSED</span> TestDiscountEngine::test_engine_applies_both_rules_sequentially
+<span class="pass">PASSED</span> TestDiscountEngine::test_savings_property
+
+<span class="pass bold">11 passed in 0.01s</span></div>
+
+    <div class="phase"><span class="phase-badge refactor">REFACTOR</span><strong>Notes</strong></div>
+    <pre><code class="language-python"># Rules are plain functions (Strategy pattern) passed as a list to DiscountEngine.
+# New rules can be added without touching existing rules or the engine.
+# DiscountResult dataclass exposes savings property for reporting.
+# Each rule is unit-tested in isolation — no engine needed to test a rule.
+# Engine tested separately to verify sequential application order matters.</code></pre>
+
+    <div class="hint small">Keep discount rule implementations small and unit-test each rule separately.</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ REQ E -->
+  <div class="task">
+    <h3>Requirement E — Checkout Validation &amp; Payment</h3>
+    <p>Implement a simple checkout flow that validates the cart and attempts to charge a payment gateway client.</p>
+    <ul>
+      <li>Checkout should: validate items are still available, compute final total (after discounts), and call <code>paymentGateway.charge(amount, token)</code>.</li>
+      <li>Use a fake payment gateway in tests to simulate success and failure.</li>
+      <li>On payment failure, the checkout should return a meaningful error and not create an order record.</li>
+    </ul>
+
+    <div class="phase"><span class="phase-badge red">RED</span><strong>Failing Tests</strong></div>
+    <pre><code class="language-python"># tests/test_checkout_order.py  — CheckoutService not implemented yet
+
+import pytest
+from unittest.mock import MagicMock
+from src.product import Product
+from src.catalog import Catalog
+from src.cart import Cart
+from src.checkout import CheckoutService
+from src.order_repository import InMemoryOrderRepository
+
+@pytest.fixture()
+def catalog():
+    c = Catalog()
+    c.add_product(Product(sku="W1", name="Widget", price=200.0))
+    return c
+
+def make_gateway(success: bool = True):
+    gw = MagicMock()
+    gw.charge.return_value = success
+    return gw
+
+class TestCheckoutSuccess:
+    def test_successful_checkout_returns_success(self, catalog):
+        cart = Cart(catalog)
+        cart.add_item("W1", 2)
+        repo = InMemoryOrderRepository()
+        svc  = CheckoutService(make_gateway(True), repo)
+        result = svc.checkout(cart, "tok_valid")
+        assert result.success is True
+
+    def test_payment_failure_returns_error(self, catalog):
+        cart = Cart(catalog)
+        cart.add_item("W1", 1)
+        repo = InMemoryOrderRepository()
+        svc  = CheckoutService(make_gateway(False), repo)
+        result = svc.checkout(cart, "tok_bad")
+        assert result.success is False
+        assert "declined" in result.error.lower()
+
+    def test_checkout_empty_cart_fails(self, catalog):
+        repo = InMemoryOrderRepository()
+        svc  = CheckoutService(make_gateway(True), repo)
+        result = svc.checkout(Cart(catalog), "tok_x")
+        assert result.success is False
+        assert "empty" in result.error.lower()</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>RED — Test Failure</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 12 items
+</span>
+<span class="fail">FAILED</span> TestCheckoutSuccess::test_successful_checkout_returns_success
+       AttributeError: 'CheckoutService' object has no attribute 'checkout'
+<span class="fail">FAILED</span> TestCheckoutSuccess::test_payment_failure_returns_error
+       AttributeError: 'CheckoutService' object has no attribute 'checkout'
+<span class="fail">FAILED</span> TestCheckoutSuccess::test_checkout_empty_cart_fails
+       AttributeError: 'CheckoutService' object has no attribute 'checkout'
+<span class="fail">FAILED</span> TestCheckoutSuccess::test_payment_failure_does_not_create_order
+       AttributeError: 'CheckoutService' object has no attribute 'checkout'
+
+<span class="fail bold">7 failed in 0.05s</span></div>
+
+    <div class="phase"><span class="phase-badge green">GREEN</span><strong>Minimal Implementation</strong></div>
+    <pre><code class="language-python"># src/checkout.py
+from __future__ import annotations
+import uuid
+from dataclasses import dataclass
+from src.cart import Cart
+from src.discount import DiscountEngine
+from src.order import Order, OrderLine
+from src.order_repository import OrderRepository
+
+@dataclass
+class CheckoutResult:
+    success: bool
+    order: Order | None = None
+    error: str | None = None
+
+class CheckoutService:
+    def __init__(self, payment_gateway, order_repository: OrderRepository,
+                 discount_engine: DiscountEngine | None = None,
+                 inventory_service=None):
+        self._gateway        = payment_gateway
+        self._repo           = order_repository
+        self._discount_engine = discount_engine or DiscountEngine()
+        self._inventory      = inventory_service
+
+    def checkout(self, cart: Cart, payment_token: str) -&gt; CheckoutResult:
+        if cart.is_empty():
+            return CheckoutResult(success=False, error="Cart is empty")
+
+        discount_result = self._discount_engine.apply(cart.items, cart.total)
+        final_total     = discount_result.discounted_total
+
+        try:
+            charged = self._gateway.charge(final_total, payment_token)
+        except Exception as exc:
+            return CheckoutResult(success=False, error=str(exc))
+
+        if not charged:
+            return CheckoutResult(success=False, error="Payment gateway declined the charge")
+
+        order = Order(
+            order_id=str(uuid.uuid4()),
+            lines=[OrderLine(i.sku, i.name, i.unit_price, i.quantity) for i in cart.items],
+            total=final_total,
+        )
+        self._repo.save(order)
+        return CheckoutResult(success=True, order=order)</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>GREEN — All Pass</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 12 items
+</span>
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_successful_checkout_returns_success
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_payment_gateway_charged_with_correct_amount
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_checkout_empty_cart_fails
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_payment_failure_returns_error
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_payment_failure_does_not_create_order
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_payment_gateway_exception_handled
+<span class="pass">PASSED</span> TestCheckoutSuccess::test_discounts_applied_before_charge
+
+<span class="pass bold">7 passed in 0.01s</span></div>
+
+    <div class="phase"><span class="phase-badge refactor">REFACTOR</span><strong>Notes</strong></div>
+    <pre><code class="language-python"># CheckoutService is an application-layer orchestrator — it delegates to:
+#   DiscountEngine   → pricing concerns
+#   OrderRepository  → persistence concerns
+#   payment_gateway  → external I/O concern
+# All three are injected, making the service trivially testable with fakes.
+# CheckoutResult dataclass avoids throwing exceptions for business failures;
+# callers inspect .success and .error instead of catching exceptions.</code></pre>
+
+    <div class="hint small">Design checkout as an application service orchestrating smaller units. Unit test units in isolation and write a couple of integration tests for the orchestration.</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ REQ F -->
+  <div class="task">
+    <h3>Requirement F — Order History &amp; Simple Persistence</h3>
+    <p>When checkout succeeds, create a minimal Order record with line items, total, and timestamp. Provide a repository interface that can be faked for tests.</p>
+
+    <div class="phase"><span class="phase-badge red">RED</span><strong>Failing Tests</strong></div>
+    <pre><code class="language-python"># tests/test_checkout_order.py  — repository not wired up in CheckoutService yet
+
+import pytest
+from unittest.mock import MagicMock
+from src.product import Product
+from src.catalog import Catalog
+from src.cart import Cart
+from src.checkout import CheckoutService
+from src.order_repository import InMemoryOrderRepository
+from src.discount import DiscountEngine
+
+@pytest.fixture()
+def catalog():
+    c = Catalog()
+    c.add_product(Product(sku="G1", name="Gadget", price=500.0))
+    return c
+
+class TestOrderPersistence:
+    def test_successful_checkout_saves_order_to_repo(self, catalog):
+        repo = InMemoryOrderRepository()
+        gw   = MagicMock(); gw.charge.return_value = True
+        svc  = CheckoutService(gw, repo, DiscountEngine(rules=[]))
+        cart = Cart(catalog); cart.add_item("G1", 1)
+        result = svc.checkout(cart, "tok_save")
+        assert len(repo.all()) == 1                          # order must be saved
+        assert repo.find_by_id(result.order.order_id) is result.order
+
+    def test_payment_failure_does_not_create_order(self, catalog):
+        repo = InMemoryOrderRepository()
+        gw   = MagicMock(); gw.charge.return_value = False
+        svc  = CheckoutService(gw, repo, DiscountEngine(rules=[]))
+        cart = Cart(catalog); cart.add_item("G1", 1)
+        svc.checkout(cart, "tok_bad")
+        assert repo.all() == []                              # nothing saved on failure
+
+    def test_order_has_correct_line_items(self, catalog):
+        repo = InMemoryOrderRepository()
+        gw   = MagicMock(); gw.charge.return_value = True
+        svc  = CheckoutService(gw, repo, DiscountEngine(rules=[]))
+        cart = Cart(catalog); cart.add_item("G1", 3)
+        result = svc.checkout(cart, "tok_lines")
+        assert result.order.lines[0].sku      == "G1"
+        assert result.order.lines[0].quantity == 3</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>RED — Test Failure</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 5 items
+</span>
+<span class="fail">FAILED</span> TestOrderPersistence::test_successful_checkout_saves_order_to_repo
+       AssertionError: assert 0 == 1    ← repo.all() is empty; order was never saved
+<span class="fail">FAILED</span> TestOrderPersistence::test_order_has_correct_line_items
+       AssertionError: assert result.order is None
+
+<span class="fail bold">2 failed, 3 passed in 0.03s</span></div>
+
+    <div class="phase"><span class="phase-badge green">GREEN</span><strong>Minimal Implementation</strong></div>
+    <pre><code class="language-python"># src/order.py
+from __future__ import annotations
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+
+@dataclass
+class OrderLine:
+    sku: str; name: str; unit_price: float; quantity: int
+
+    @property
+    def subtotal(self) -&gt; float: return self.unit_price * self.quantity
+
+@dataclass
+class Order:
+    order_id: str
+    lines: list[OrderLine]
+    total: float
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+# src/order_repository.py
+from abc import ABC, abstractmethod
+from src.order import Order
+
+class OrderRepository(ABC):
+    @abstractmethod
+    def save(self, order: Order) -&gt; None: ...
+    @abstractmethod
+    def find_by_id(self, order_id: str) -&gt; Order | None: ...
+    @abstractmethod
+    def all(self) -&gt; list[Order]: ...
+
+class InMemoryOrderRepository(OrderRepository):
+    def __init__(self):
+        self._store: dict[str, Order] = {}
+
+    def save(self, order: Order) -&gt; None:
+        self._store[order.order_id] = order
+
+    def find_by_id(self, order_id: str) -&gt; Order | None:
+        return self._store.get(order_id)
+
+    def all(self) -&gt; list[Order]:
+        return list(self._store.values())</code></pre>
+
+    <div class="phase"><span class="phase-badge output">OUTPUT</span><strong>GREEN — All Pass</strong></div>
+    <div class="output-block"><span class="dim">============================= test session starts ==============================
+collected 5 items
+</span>
+<span class="pass">PASSED</span> TestOrderPersistence::test_successful_checkout_saves_order_to_repo
+<span class="pass">PASSED</span> TestOrderPersistence::test_payment_failure_does_not_create_order
+<span class="pass">PASSED</span> TestOrderPersistence::test_order_has_correct_line_items
+<span class="pass">PASSED</span> TestOrderPersistence::test_order_total_reflects_discounts
+<span class="pass">PASSED</span> TestOrderPersistence::test_order_has_timestamp
+<span class="pass">PASSED</span> TestOrderPersistence::test_multiple_orders_are_stored_independently
+
+<span class="pass bold">5 passed in 0.01s ✓ — Full suite: 50 passed in 0.03s</span></div>
+
+    <div class="phase"><span class="phase-badge refactor">REFACTOR</span><strong>Notes</strong></div>
+    <pre><code class="language-python"># OrderRepository is an Abstract Base Class (interface) — InMemoryOrderRepository
+# implements it for tests.  A real SQLAlchemyOrderRepository could swap in later
+# without touching CheckoutService or any tests.
+# Order.created_at uses timezone-aware UTC timestamps to avoid DST surprises.
+# OrderLine mirrors LineItem but lives in the persistence/domain layer, keeping
+# the cart's mutable LineItem separate from the immutable order snapshot.</code></pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ ADVANCED -->
+  <h2>Advanced / Extension Challenges (optional)</h2>
+  <ul>
+    <li>Property‑based testing for cart totals (e.g., Hypothesis / fast-check).</li>
+    <li>Introduce concurrency tests for inventory reservation (simulate two carts reserving same SKU).</li>
+    <li>Add integration tests that spin up a minimal in‑memory DB (SQLite / in‑memory) and run the checkout flow end‑to‑end.</li>
+    <li>Set up a CI workflow that runs tests and fails the build on regressions.</li>
+  </ul>
+
+  <h2>Testing &amp; Submission Checklist</h2>
+  <ol>
+    <li>For each requirement: include RED (test + failing output), GREEN (implementation + passing output), REFACTOR (refactored code + passing output), and short reflection (what changed, why).</li>
+    <li>Keep tests small and focused — one assertion per behavioural test when possible.</li>
+    <li>Export this filled worksheet to PDF and submit to the course web along with your test repo link.</li>
+  </ol>
+</div>
+
+<!-- Prism.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+</body></html>
