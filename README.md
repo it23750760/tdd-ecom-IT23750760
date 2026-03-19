@@ -1,62 +1,93 @@
 # tdd-ecom
 
-> **SE3112 Lab 06 — Test Driven Development**  
-> E-commerce platform built slice-by-slice using the **Red → Green → Refactor** cycle.
+**SE3112 Lab 06 — Test Driven Development (TDD)**  
+Minimal e-commerce domain built slice-by-slice using the **Red → Green → Refactor** cycle, following `2026-SE3112-Labsheet-06-TestDrivenDevelopment.html`.
 
-## Project Structure
+## Project structure
 
 ```
-tdd-ecom/
-├── src/
-│   ├── product.py          # Req A – Product model
-│   ├── catalog.py          # Req A – Catalog (add / search by SKU)
-│   ├── cart.py             # Req B & C – Cart (add / remove / total + inventory checks)
-│   ├── discount.py         # Req D – Discount engine (bulk & order rules)
-│   ├── checkout.py         # Req E – Checkout service (validate → discount → pay)
-│   ├── order.py            # Req F – Order domain model
-│   └── order_repository.py # Req F – Repository interface + in-memory fake
-├── tests/
-│   ├── test_product_catalog.py  # Req A
-│   ├── test_cart.py             # Req B
-│   ├── test_inventory.py        # Req C
-│   ├── test_discount.py         # Req D
-│   └── test_checkout_order.py   # Req E & F
+.
+├── 2026-SE3112-Labsheet-06-TestDrivenDevelopment.html
 ├── pytest.ini
 ├── requirements.txt
-└── README.md
+├── README.md
+├── src/
+│   ├── __init__.py
+│   ├── product.py            # Req A – Product model
+│   ├── catalog.py            # Req A – Catalog (add / search by SKU)
+│   ├── cart.py               # Req B & C – Cart (add/remove/total + inventory checks)
+│   ├── discount.py           # Req D – Discount engine (bulk & order rules)
+│   ├── checkout.py           # Req E – Checkout service (discount → pay → persist order)
+│   ├── order.py              # Req F – Order domain model
+│   └── order_repository.py   # Req F – Repository interface + in-memory repo
+└── tests/
+    ├── __init__.py
+    ├── test_product_catalog.py  # Req A
+    ├── test_cart.py             # Req B
+    ├── test_inventory.py        # Req C
+    ├── test_discount.py         # Req D
+    └── test_checkout_order.py   # Req E & F
 ```
 
-## Requirements Coverage
+## Requirements coverage
 
-| Req | Feature | Source | Tests |
-|-----|---------|--------|-------|
-| A | Product Model & Catalog | `product.py`, `catalog.py` | `test_product_catalog.py` |
-| B | Shopping Cart | `cart.py` | `test_cart.py` |
-| C | Inventory Reservation | `cart.py` (injected service) | `test_inventory.py` |
-| D | Discount Rules | `discount.py` | `test_discount.py` |
-| E | Checkout & Payment | `checkout.py` | `test_checkout_order.py` |
-| F | Order History | `order.py`, `order_repository.py` | `test_checkout_order.py` |
+| Req | Feature | Implementation | Tests |
+|-----|---------|----------------|-------|
+| A | Product Model & Catalog | `src/product.py`, `src/catalog.py` | `tests/test_product_catalog.py` |
+| B | Shopping Cart | `src/cart.py` | `tests/test_cart.py` |
+| C | Inventory Reservation | `src/cart.py` (inventory service injected) | `tests/test_inventory.py` |
+| D | Discount Rules | `src/discount.py` | `tests/test_discount.py` |
+| E | Checkout & Payment | `src/checkout.py` | `tests/test_checkout_order.py` |
+| F | Order History & Persistence | `src/order.py`, `src/order_repository.py` | `tests/test_checkout_order.py` |
 
-## Getting Started
+## Setup (recommended: virtual environment)
+
+### macOS / Linux
 
 ```bash
-# Install dependencies
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+pytest
+```
 
-# Run all tests
+### Windows (PowerShell)
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+py -m pip install --upgrade pip
+pip install -r requirements.txt
+pytest
+```
+
+## Running tests
+
+```bash
+# run everything
 pytest
 
-# Run with coverage (optional)
+# verbose output is enabled by default via pytest.ini
+
+# run a single test file
+pytest tests/test_cart.py
+
+# run tests matching a name
+pytest -k inventory
+```
+
+## Optional: coverage
+
+```bash
 pip install pytest-cov
 pytest --cov=src --cov-report=term-missing
 ```
 
-## TDD Approach
+## TDD approach (how to work through the lab)
 
-Each requirement follows the Red → Green → Refactor cycle:
+- **RED**: write a failing test that describes the required behavior
+- **GREEN**: implement the smallest change to make the test pass
+- **REFACTOR**: improve structure/readability while keeping tests green
 
-1. **RED** — Write a failing test that describes the desired behaviour.
-2. **GREEN** — Write the minimal implementation to make the test pass.
-3. **REFACTOR** — Clean up code while keeping tests green.
-
-External dependencies (payment gateway, inventory service) are always injected, making them easy to fake/mock in tests.
+External dependencies (e.g., inventory service, payment gateway) are injected so they can be mocked/faked in unit tests.
